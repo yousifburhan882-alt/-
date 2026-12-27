@@ -1,0 +1,6 @@
+{
+  "name": "ڕێبەری نامی",
+  "description": "ڕێبەری گشتگیری سیستەمی پەروەردەیی و کارگێڕی قوتابخانەی بنەڕەتیی (نامی)ی ئینگلیزی بۆ وەرزی دووەم (٢٠٢٦–٢٠٢٧)",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

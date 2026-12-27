@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">ڕێبەری نامی</string>
+    <string name="school_name_ku">قوتابخانەی بنەڕەتیی (نامی)ی ئینگلیزی</string>
+    <string name="school_name_en">NAMI ENGLISH BASIC SCHOOL</string>
+    <string name="academic_year">٢٠٢٦–٢٠٢٧ | وەرزی دووەم</string>
+    <string name="nav_home">سەرەکی</string>
+    <string name="nav_part1">بەشی ١</string>
+    <string name="nav_part2">بەشی ٢</string>
+    <string name="nav_subjects">وانەکان</string>
+    <string name="nav_roadmap">پێشینە</string>
+    <string name="nav_pdf">PDF</string>
+</resources>

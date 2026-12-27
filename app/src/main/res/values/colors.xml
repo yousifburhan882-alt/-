@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="nami_teal">#489BA3</color>
+    <color name="nami_teal_deep">#23666D</color>
+    <color name="nami_teal_ink">#154348</color>
+    <color name="nami_rose">#E85682</color>
+    <color name="nami_rose_deep">#C2305C</color>
+    <color name="nami_mauve">#8C6280</color>
+    <color name="launcher_background">#FFFFFF</color>
+</resources>
