@@ -30,6 +30,8 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.filled.NoteAlt
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PriorityHigh
 import androidx.compose.material.icons.filled.Psychology
@@ -92,6 +94,11 @@ fun HomeScreen(
     onGenerateFullPdf: () -> Unit,
     onPreviewPdf: (GeneratedPdfInfo) -> Unit,
     onSharePdf: (GeneratedPdfInfo) -> Unit,
+    userDisplayName: String? = null,
+    userEmail: String? = null,
+    notesCount: Int = 0,
+    onOpenNotes: () -> Unit = {},
+    onSignOut: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var searchQuery by remember { mutableStateOf("") }
@@ -178,10 +185,31 @@ fun HomeScreen(
                                         tint = Color.White
                                     )
                                 }
+                                IconButton(
+                                    onClick = onSignOut,
+                                    modifier = Modifier.testTag("home_sign_out_button")
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Logout,
+                                        contentDescription = "چوونەدەرەوە",
+                                        tint = Color.White
+                                    )
+                                }
                             }
                         }
 
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(10.dp))
+                        val accountLabel = userDisplayName?.takeIf { it.isNotBlank() } ?: userEmail ?: ""
+                        if (accountLabel.isNotBlank()) {
+                            Text(
+                                text = "هەژمار: $accountLabel",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFFCDECEF),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.height(4.dp))
+                        }
                         Text(
                             text = "سیستەمی گشتگیری پەروەردەیی، کارگێڕی، دەروونی، ٣٣ ستراتیژی فینلەندی، ٢٥ دۆخی ADHD و ١٩٠ ڕێگەی وانەوتنەوە.",
                             style = MaterialTheme.typography.bodySmall,
@@ -355,6 +383,44 @@ fun HomeScreen(
                             }
                         }
                     }
+                }
+            }
+        }
+
+        // Cloud Notes card
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenNotes)
+                    .testTag("home_notes_card")
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.NoteAlt, contentDescription = null, tint = NamiTealDeep)
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("تێبینییە هەورییەکانم", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (notesCount > 0) "$notesCount تێبینی هاوکاتکراو لەگەڵ هەژمارەکەت" else "تێبینی تایبەت بنووسە و لە هەموو ئامێرەکانت بیبینە",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
                 }
             }
         }

@@ -25,7 +25,9 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -35,27 +37,128 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.R
 import com.example.data.HandbookRepository
+import com.example.firebase.CloudSyncRepository
+import com.example.firebase.authStateFlow
+import com.example.firebase.signOutUser
 import com.example.model.AppTab
 import com.example.model.GeneratedPdfInfo
 import com.example.model.PartId
 import com.example.model.PdfExportScope
 import com.example.ui.theme.NamiTheme
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
 
 @Composable
-fun NamiApp(vm: MainViewModel = viewModel()) {
+fun NamiApp() {
+    val auth = remember { Firebase.auth }
+    val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
+    val user = currentUser
+
+    NamiTheme(darkTheme = false) {
+        if (user == null) {
+            AuthScreen(
+                onAuthSuccess = { /* authStateFlow updates automatically */ }
+            )
+        } else {
+            key(user.uid) {
+                AuthenticatedNamiApp(
+                    currentUserId = user.uid,
+                    displayName = user.displayName,
+                    userEmail = user.email
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AuthenticatedNamiApp(
+    currentUserId: String,
+    displayName: String?,
+    userEmail: String?,
+    vm: MainViewModel = viewModel()
+) {
+    val cloudVm: CloudSyncViewModel = viewModel(
+        key = currentUserId,
+        factory = viewModelFactory {
+            initializer {
+                val app = checkNotNull(this[APPLICATION_KEY]) {
+                    "APPLICATION_KEY missing from CreationExtras"
+                }
+                val databaseId = app.getString(R.string.firestore_database_id)
+                val db = FirebaseFirestore.getInstance(databaseId)
+                CloudSyncViewModel(
+                    repository = CloudSyncRepository(db),
+                    currentUserId = currentUserId,
+                    displayName = displayName
+                )
+            }
+        }
+    )
+
     val state by vm.uiState.collectAsStateWithLifecycle()
+    val cloudPrefsState by cloudVm.cloudPrefsState.collectAsStateWithLifecycle()
+    val notesState by cloudVm.notesState.collectAsStateWithLifecycle()
+    val statusMessage by cloudVm.statusMessage.collectAsStateWithLifecycle()
+
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
+
+    var hasHydratedCloudPrefs by remember(currentUserId) { mutableStateOf(false) }
+
+    LaunchedEffect(cloudPrefsState) {
+        val loaded = cloudPrefsState
+        if (!hasHydratedCloudPrefs && loaded is CloudUiState.Success) {
+            val remote = loaded.data
+            if (remote != null) {
+                vm.applyCloudPreferences(
+                    roleId = remote.selectedRoleId,
+                    darkMode = remote.darkMode,
+                    readerFontScale = remote.readerFontScale.toFloat(),
+                    bookmarks = remote.bookmarkedTopicIds.toSet(),
+                    checklist = remote.completedChecklistIds.toSet()
+                )
+            }
+            hasHydratedCloudPrefs = true
+        }
+    }
+
+    LaunchedEffect(statusMessage) {
+        statusMessage?.let { msg ->
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            cloudVm.clearStatusMessage()
+        }
+    }
 
     var currentTab by remember { mutableStateOf(AppTab.HOME) }
     var openChapterId by remember { mutableStateOf<String?>(null) }
     var openTopicId by remember { mutableStateOf<String?>(null) }
     var openSubjectId by remember { mutableStateOf<String?>(null) }
+    var openNotes by remember { mutableStateOf(false) }
     var pendingSavePdf by remember { mutableStateOf<GeneratedPdfInfo?>(null) }
+
+    val pushPrefsToCloud: (
+        roleId: String,
+        darkMode: Boolean,
+        fontScale: Float,
+        bookmarks: Set<String>,
+        checklist: Set<String>
+    ) -> Unit = { roleId, darkMode, fontScale, bookmarks, checklist ->
+        if (hasHydratedCloudPrefs) {
+            cloudVm.syncPreferences(roleId, darkMode, fontScale, bookmarks, checklist)
+        }
+    }
 
     val savePdfLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/pdf")
@@ -88,6 +191,7 @@ fun NamiApp(vm: MainViewModel = viewModel()) {
 
     val navigateToChapter: (String, String?) -> Unit = { chId, topicId ->
         openSubjectId = null
+        openNotes = false
         openChapterId = chId
         openTopicId = topicId
     }
@@ -97,6 +201,7 @@ fun NamiApp(vm: MainViewModel = viewModel()) {
         openChapterId = null
         openTopicId = null
         openSubjectId = null
+        openNotes = false
         vm.closePreview()
     }
 
@@ -114,7 +219,7 @@ fun NamiApp(vm: MainViewModel = viewModel()) {
     NamiTheme(darkTheme = state.prefs.darkMode) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val useRail = maxWidth >= 680.dp
-            val inSubScreen = state.previewPdf != null || openChapterId != null || openSubjectId != null
+            val inSubScreen = state.previewPdf != null || openChapterId != null || openSubjectId != null || openNotes
 
             Scaffold(
                 contentWindowInsets = WindowInsets.safeDrawing,
@@ -166,6 +271,15 @@ fun NamiApp(vm: MainViewModel = viewModel()) {
                                 onSave = { savePdf(previewInfo) }
                             )
                         }
+                        openNotes -> {
+                            NotesScreen(
+                                notesState = notesState,
+                                onBack = { openNotes = false },
+                                onAddNote = { t, b -> cloudVm.addNote(t, b) },
+                                onUpdateNote = { id, t, b -> cloudVm.updateNote(id, t, b) },
+                                onDeleteNote = { id -> cloudVm.deleteNote(id) }
+                            )
+                        }
                         activeChapter != null -> {
                             ChapterReaderScreen(
                                 chapter = activeChapter,
@@ -176,8 +290,29 @@ fun NamiApp(vm: MainViewModel = viewModel()) {
                                     openChapterId = null
                                     openTopicId = null
                                 },
-                                onToggleBookmark = vm::toggleBookmark,
-                                onAdjustFontScale = vm::adjustFontScale,
+                                onToggleBookmark = { topicId ->
+                                    val nextBookmarks = if (state.prefs.bookmarkedTopicIds.contains(topicId))
+                                        state.prefs.bookmarkedTopicIds - topicId else state.prefs.bookmarkedTopicIds + topicId
+                                    vm.toggleBookmark(topicId)
+                                    pushPrefsToCloud(
+                                        state.prefs.selectedUserRoleId,
+                                        state.prefs.darkMode,
+                                        state.prefs.readerFontScale,
+                                        nextBookmarks,
+                                        state.prefs.completedChecklistIds
+                                    )
+                                },
+                                onAdjustFontScale = { delta ->
+                                    val nextScale = (state.prefs.readerFontScale + delta).coerceIn(0.85f, 1.35f)
+                                    vm.adjustFontScale(delta)
+                                    pushPrefsToCloud(
+                                        state.prefs.selectedUserRoleId,
+                                        state.prefs.darkMode,
+                                        nextScale,
+                                        state.prefs.bookmarkedTopicIds,
+                                        state.prefs.completedChecklistIds
+                                    )
+                                },
                                 onExportChapterPdf = { scope ->
                                     currentTab = AppTab.PDF
                                     openChapterId = null
@@ -211,23 +346,52 @@ fun NamiApp(vm: MainViewModel = viewModel()) {
                         }
                         else -> {
                             when (currentTab) {
-                                AppTab.HOME -> HomeScreen(
-                                    state = state,
-                                    onToggleDarkMode = vm::toggleDarkMode,
-                                    onSelectRole = vm::selectRole,
-                                    onOpenPart = { part ->
-                                        currentTab = if (part == PartId.PART_1) AppTab.PART_1 else AppTab.PART_2
-                                    },
-                                    onOpenChapter = navigateToChapter,
-                                    onOpenSubjects = { currentTab = AppTab.SUBJECTS },
-                                    onOpenRoadmap = { currentTab = AppTab.ROADMAP },
-                                    onOpenPdfStudio = { currentTab = AppTab.PDF },
-                                    onGenerateFullPdf = {
-                                        vm.generatePdf(PdfExportScope.FullBook, openPreviewWhenDone = false)
-                                    },
-                                    onPreviewPdf = vm::openPreview,
-                                    onSharePdf = sharePdf
-                                )
+                                AppTab.HOME -> {
+                                    val notesCount = (notesState as? CloudUiState.Success)?.data?.size ?: 0
+                                    HomeScreen(
+                                        state = state,
+                                        onToggleDarkMode = {
+                                            val nextDark = !state.prefs.darkMode
+                                            vm.toggleDarkMode()
+                                            pushPrefsToCloud(
+                                                state.prefs.selectedUserRoleId,
+                                                nextDark,
+                                                state.prefs.readerFontScale,
+                                                state.prefs.bookmarkedTopicIds,
+                                                state.prefs.completedChecklistIds
+                                            )
+                                        },
+                                        onSelectRole = { role ->
+                                            vm.selectRole(role)
+                                            pushPrefsToCloud(
+                                                role.id,
+                                                state.prefs.darkMode,
+                                                state.prefs.readerFontScale,
+                                                state.prefs.bookmarkedTopicIds,
+                                                state.prefs.completedChecklistIds
+                                            )
+                                        },
+                                        onOpenPart = { part ->
+                                            currentTab = if (part == PartId.PART_1) AppTab.PART_1 else AppTab.PART_2
+                                        },
+                                        onOpenChapter = navigateToChapter,
+                                        onOpenSubjects = { currentTab = AppTab.SUBJECTS },
+                                        onOpenRoadmap = { currentTab = AppTab.ROADMAP },
+                                        onOpenPdfStudio = { currentTab = AppTab.PDF },
+                                        onGenerateFullPdf = {
+                                            vm.generatePdf(PdfExportScope.FullBook, openPreviewWhenDone = false)
+                                        },
+                                        onPreviewPdf = vm::openPreview,
+                                        onSharePdf = sharePdf,
+                                        userDisplayName = displayName,
+                                        userEmail = userEmail,
+                                        notesCount = notesCount,
+                                        onOpenNotes = { openNotes = true },
+                                        onSignOut = {
+                                            signOutUser(credentialManager, coroutineScope)
+                                        }
+                                    )
+                                }
                                 AppTab.PART_1 -> BookBrowserScreen(
                                     partId = PartId.PART_1,
                                     bookmarkedIds = state.prefs.bookmarkedTopicIds,
@@ -255,7 +419,18 @@ fun NamiApp(vm: MainViewModel = viewModel()) {
                                 )
                                 AppTab.ROADMAP -> RoadmapScreen(
                                     completedChecklistIds = state.prefs.completedChecklistIds,
-                                    onToggleChecklistItem = vm::toggleChecklistItem,
+                                    onToggleChecklistItem = { itemId ->
+                                        val nextChecklist = if (state.prefs.completedChecklistIds.contains(itemId))
+                                            state.prefs.completedChecklistIds - itemId else state.prefs.completedChecklistIds + itemId
+                                        vm.toggleChecklistItem(itemId)
+                                        pushPrefsToCloud(
+                                            state.prefs.selectedUserRoleId,
+                                            state.prefs.darkMode,
+                                            state.prefs.readerFontScale,
+                                            state.prefs.bookmarkedTopicIds,
+                                            nextChecklist
+                                        )
+                                    },
                                     onOpenChapter = { navigateToChapter(it, null) },
                                     onExportCommitteePdf = {
                                         currentTab = AppTab.PDF

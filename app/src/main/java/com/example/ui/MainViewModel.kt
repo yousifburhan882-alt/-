@@ -98,6 +98,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { prefsStore.setSelectedUserRole(role.id) }
     }
 
+    fun applyCloudPreferences(
+        roleId: String,
+        darkMode: Boolean,
+        readerFontScale: Float,
+        bookmarks: Set<String>,
+        checklist: Set<String>
+    ) {
+        viewModelScope.launch {
+            prefsStore.applyCloudPreferences(roleId, darkMode, readerFontScale, bookmarks, checklist)
+        }
+    }
+
     fun generatePdf(scope: PdfExportScope, openPreviewWhenDone: Boolean = false) {
         if (_uiState.value.pdfState.isGenerating) return
         _uiState.update {

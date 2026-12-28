@@ -1,0 +1,110 @@
+{
+  "entities": {
+    "UserHandbookState": {
+      "title": "UserHandbookState",
+      "description": "Cloud-synced personal handbook preferences, role selection, bookmarked topics, and readiness checklist progress for a signed-in user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID matching the document path wildcard."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Optional display name from Google Sign-In."
+        },
+        "selectedRoleId": {
+          "type": "string",
+          "enum": ["principal", "teacher", "counselor", "parent"],
+          "description": "Active user role filter on Home."
+        },
+        "darkMode": {
+          "type": "boolean",
+          "description": "Whether dark mode is enabled."
+        },
+        "readerFontScale": {
+          "type": "number",
+          "description": "Reader font scale multiplier between 0.85 and 1.35."
+        },
+        "bookmarkedTopicIds": {
+          "type": "array",
+          "description": "Bounded list of bookmarked topic IDs (max 100)."
+        },
+        "completedChecklistIds": {
+          "type": "array",
+          "description": "Bounded list of completed readiness checklist IDs (max 50)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written once via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "selectedRoleId",
+        "darkMode",
+        "readerFontScale",
+        "bookmarkedTopicIds",
+        "completedChecklistIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserNote": {
+      "title": "UserNote",
+      "description": "Personal note written by a staff member or parent and synced under their private user subcollection.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID matching request.auth.uid."
+        },
+        "topicId": {
+          "type": "string",
+          "description": "Optional linked handbook topic ID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Note title (1-120 chars)."
+        },
+        "body": {
+          "type": "string",
+          "description": "Note content (1-2000 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written once via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "body",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserHandbookState" },
+      "description": "Per-user synced handbook preferences, bookmarks, and readiness checklist progress."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/UserNote" },
+      "description": "Per-user private study and meeting notes subcollection."
+    }
+  }
+}

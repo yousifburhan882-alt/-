@@ -74,4 +74,20 @@ class PreferencesStore(private val context: Context) {
             prefs[Keys.USER_ROLE] = roleId
         }
     }
+
+    suspend fun applyCloudPreferences(
+        roleId: String,
+        darkMode: Boolean,
+        readerFontScale: Float,
+        bookmarks: Set<String>,
+        checklist: Set<String>
+    ) {
+        context.namiPrefsDataStore.edit { prefs ->
+            prefs[Keys.USER_ROLE] = roleId
+            prefs[Keys.DARK_MODE] = darkMode
+            prefs[Keys.FONT_SCALE] = readerFontScale.coerceIn(0.85f, 1.35f)
+            prefs[Keys.BOOKMARKS] = bookmarks
+            prefs[Keys.CHECKLIST] = checklist
+        }
+    }
 }
