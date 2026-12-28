@@ -31,3 +31,25 @@ data class UserNote(
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
+
+@Keep
+@IgnoreExtraProperties
+data class UserStaffProfile(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val fullName: String = "",
+    val roleTitle: String = "",
+    val department: String = "",
+    val qualification: String = "",
+    val experienceYears: String = "",
+    val gradesTaught: String = "",
+    val phoneNumber: String = "",
+    val email: String = "",
+    val bio: String = "",
+    val responsibilities: String = "",
+    val achievements: String = "",
+    val goals: String = "",
+    val officeHours: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)

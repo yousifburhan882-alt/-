@@ -45,6 +45,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.R
 import com.example.data.HandbookRepository
+import com.example.data.SchoolStaffData
 import com.example.firebase.CloudSyncRepository
 import com.example.firebase.authStateFlow
 import com.example.firebase.signOutUser
@@ -52,6 +53,7 @@ import com.example.model.AppTab
 import com.example.model.GeneratedPdfInfo
 import com.example.model.PartId
 import com.example.model.PdfExportScope
+import com.example.model.StaffMemberInfo
 import com.example.ui.theme.NamiTheme
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
@@ -109,6 +111,7 @@ private fun AuthenticatedNamiApp(
     val state by vm.uiState.collectAsStateWithLifecycle()
     val cloudPrefsState by cloudVm.cloudPrefsState.collectAsStateWithLifecycle()
     val notesState by cloudVm.notesState.collectAsStateWithLifecycle()
+    val staffProfilesState by cloudVm.staffProfilesState.collectAsStateWithLifecycle()
     val statusMessage by cloudVm.statusMessage.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
@@ -146,6 +149,8 @@ private fun AuthenticatedNamiApp(
     var openTopicId by remember { mutableStateOf<String?>(null) }
     var openSubjectId by remember { mutableStateOf<String?>(null) }
     var openNotes by remember { mutableStateOf(false) }
+    var openStaff by remember { mutableStateOf(false) }
+    var selectedStaffId by remember { mutableStateOf<String?>(null) }
     var pendingSavePdf by remember { mutableStateOf<GeneratedPdfInfo?>(null) }
 
     val pushPrefsToCloud: (
@@ -192,6 +197,8 @@ private fun AuthenticatedNamiApp(
     val navigateToChapter: (String, String?) -> Unit = { chId, topicId ->
         openSubjectId = null
         openNotes = false
+        openStaff = false
+        selectedStaffId = null
         openChapterId = chId
         openTopicId = topicId
     }
@@ -202,6 +209,8 @@ private fun AuthenticatedNamiApp(
         openTopicId = null
         openSubjectId = null
         openNotes = false
+        openStaff = false
+        selectedStaffId = null
         vm.closePreview()
     }
 
@@ -219,7 +228,7 @@ private fun AuthenticatedNamiApp(
     NamiTheme(darkTheme = state.prefs.darkMode) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val useRail = maxWidth >= 680.dp
-            val inSubScreen = state.previewPdf != null || openChapterId != null || openSubjectId != null || openNotes
+            val inSubScreen = state.previewPdf != null || openChapterId != null || openSubjectId != null || openNotes || openStaff || selectedStaffId != null
 
             Scaffold(
                 contentWindowInsets = WindowInsets.safeDrawing,
@@ -260,6 +269,8 @@ private fun AuthenticatedNamiApp(
                     val previewInfo = state.previewPdf
                     val activeChapter = openChapterId?.let { HandbookRepository.findChapter(it) }
                     val activeSubject = openSubjectId?.let { HandbookRepository.findSubject(it) }
+                    val activeStaff: StaffMemberInfo? = selectedStaffId?.let { SchoolStaffData.findStaff(it) }
+                    val staffProfilesMap = (staffProfilesState as? CloudUiState.Success)?.data ?: emptyMap()
 
                     when {
                         previewInfo != null -> {
@@ -269,6 +280,21 @@ private fun AuthenticatedNamiApp(
                                 onBack = { vm.closePreview() },
                                 onShare = { sharePdf(previewInfo) },
                                 onSave = { savePdf(previewInfo) }
+                            )
+                        }
+                        activeStaff != null -> {
+                            StaffProfileDetailScreen(
+                                member = activeStaff,
+                                savedProfile = staffProfilesMap[activeStaff.id],
+                                onBack = { selectedStaffId = null },
+                                onSaveProfile = { updated -> cloudVm.saveStaffProfile(activeStaff.id, updated) }
+                            )
+                        }
+                        openStaff -> {
+                            StaffDirectoryScreen(
+                                profilesMap = staffProfilesMap,
+                                onBack = { openStaff = false },
+                                onOpenStaffProfile = { selectedStaffId = it.id }
                             )
                         }
                         openNotes -> {
@@ -348,6 +374,12 @@ private fun AuthenticatedNamiApp(
                             when (currentTab) {
                                 AppTab.HOME -> {
                                     val notesCount = (notesState as? CloudUiState.Success)?.data?.size ?: 0
+                                    val staffCompletedCount = staffProfilesMap.values.count {
+                                        it.qualification.isNotBlank() || it.bio.isNotBlank() ||
+                                            it.experienceYears.isNotBlank() || it.gradesTaught.isNotBlank() ||
+                                            it.phoneNumber.isNotBlank() || it.responsibilities.isNotBlank() ||
+                                            it.achievements.isNotBlank() || it.goals.isNotBlank()
+                                    }
                                     HomeScreen(
                                         state = state,
                                         onToggleDarkMode = {
@@ -386,7 +418,9 @@ private fun AuthenticatedNamiApp(
                                         userDisplayName = displayName,
                                         userEmail = userEmail,
                                         notesCount = notesCount,
+                                        staffCompletedCount = staffCompletedCount,
                                         onOpenNotes = { openNotes = true },
+                                        onOpenStaff = { openStaff = true },
                                         onSignOut = {
                                             signOutUser(credentialManager, coroutineScope)
                                         }

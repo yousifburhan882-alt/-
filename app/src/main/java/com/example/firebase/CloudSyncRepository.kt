@@ -228,6 +228,83 @@ class CloudSyncRepository(
         }
     }
 
+    fun observeStaffProfiles(userId: String): Flow<Map<String, UserStaffProfile>> = flow {
+        val uid = requireUserId()
+        check(uid == userId) { "Signed-in user mismatch." }
+        val path = "users/$uid/staff_profiles"
+        emitAll(
+            db.collection("users").document(uid).collection("staff_profiles")
+                .snapshots()
+                .map { snapshot ->
+                    snapshot.toObjects(UserStaffProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                        .associateBy { it.id }
+                }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    val exceptionToLog = firestoreError ?: (error as? Exception)
+                    if (exceptionToLog != null && auth.currentUser?.uid == uid) {
+                        handleFirestoreError(exceptionToLog, OperationType.LIST, path)
+                    }
+                    throw error
+                }
+        )
+    }
+
+    suspend fun saveStaffProfile(
+        userId: String,
+        staffId: String,
+        profile: UserStaffProfile
+    ): Result<Unit> {
+        val docPath = "users/$userId/staff_profiles/$staffId"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "Signed-in user changed; refusing cross-user write." }
+            require(staffId.isNotBlank()) { "Staff ID must not be blank." }
+            val cleanName = profile.fullName.trim().take(120)
+            val cleanRole = profile.roleTitle.trim().take(160)
+            require(cleanName.isNotEmpty()) { "Staff name is required." }
+            require(cleanRole.isNotEmpty()) { "Staff role title is required." }
+
+            val fields = buildMap<String, Any> {
+                put("fullName", cleanName)
+                put("roleTitle", cleanRole)
+                put("department", profile.department.trim().take(120))
+                put("qualification", profile.qualification.trim().take(300))
+                put("experienceYears", profile.experienceYears.trim().take(80))
+                put("gradesTaught", profile.gradesTaught.trim().take(200))
+                put("phoneNumber", profile.phoneNumber.trim().take(60))
+                put("email", profile.email.trim().take(120))
+                put("bio", profile.bio.trim().take(1500))
+                put("responsibilities", profile.responsibilities.trim().take(1000))
+                put("achievements", profile.achievements.trim().take(1000))
+                put("goals", profile.goals.trim().take(1000))
+                put("officeHours", profile.officeHours.trim().take(200))
+                put("updatedAt", FieldValue.serverTimestamp())
+            }
+
+            val docRef = db.collection("users").document(uid).collection("staff_profiles").document(staffId)
+            val existingSnap = docRef.get().await()
+            if (!existingSnap.exists()) {
+                val createPayload = fields.toMutableMap().apply {
+                    put("userId", uid)
+                    put("createdAt", FieldValue.serverTimestamp())
+                }
+                docRef.set(createPayload).await()
+            } else {
+                docRef.update(fields).await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, docPath)
+            Result.failure(e)
+        }
+    }
+
     private companion object {
         val ALLOWED_ROLES = setOf("principal", "teacher", "counselor", "parent")
     }

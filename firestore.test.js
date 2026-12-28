@@ -189,3 +189,64 @@ test("Owner can CRUD personal notes without @DocumentId id field and list empty 
   await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).collection("notes").get());
   await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).collection("notes").doc("note_1").delete());
 });
+
+test("Owner can CRUD detailed staff profiles while other users and unauthenticated users are blocked", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const created = new Date(Date.now() - 10000);
+
+  // Unauthenticated blocked
+  await assertFails(unauthDb.collection("users").doc(ALICE_UID).collection("staff_profiles").get());
+
+  // Empty list succeeds for owner
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).collection("staff_profiles").get());
+
+  // Valid create (no redundant @DocumentId `id` field)
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("staff_profiles").doc("staff_01").set({
+      userId: ALICE_UID,
+      fullName: "یووسف بورهان",
+      roleTitle: "بەڕێوەبەری قوتابخانە",
+      department: "بەڕێوەبردن و سەرپەرشتی",
+      qualification: "بەکالۆریۆس لە پەروەردە",
+      experienceYears: "١٠ ساڵ",
+      gradesTaught: "هەموو پۆلەکان",
+      phoneNumber: "07500000000",
+      email: "staff@nami.edu",
+      bio: "سەرپەرشتی گشتی قوتابخانە",
+      responsibilities: "بەڕێوەبردن و کوالیتی",
+      achievements: "پەرەپێدانی سیستەم",
+      goals: "بەرزکردنەوەی ئاستی فێربوون",
+      officeHours: "٨:٠٠ - ٢:٠٠",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Partial update preserves immutable createdAt
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("staff_profiles").doc("staff_01").update({
+      bio: "نوێکردنەوەی پرۆفایلی بەڕێوەبەر",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Reject ghost field
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("staff_profiles").doc("staff_01").update({
+      isAdmin: true,
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Reject cross-user read and write
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("staff_profiles").doc("staff_01").get());
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("staff_profiles").get());
+  await assertFails(
+    bobDb.collection("users").doc(ALICE_UID).collection("staff_profiles").doc("staff_01").update({
+      bio: "Hijacked",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+});

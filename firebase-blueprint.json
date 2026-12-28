@@ -95,6 +95,36 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "StaffProfile": {
+      "title": "StaffProfile",
+      "description": "Detailed editable profile for a Nami school staff member stored under the authenticated user's private subcollection.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "fullName": { "type": "string", "description": "Staff full name (1-120 chars)." },
+        "roleTitle": { "type": "string", "description": "Role or subject title (1-160 chars)." },
+        "department": { "type": "string", "description": "Department label (0-120 chars)." },
+        "qualification": { "type": "string", "description": "Academic degree and specialty (0-300 chars)." },
+        "experienceYears": { "type": "string", "description": "Years of teaching/admin experience (0-80 chars)." },
+        "gradesTaught": { "type": "string", "description": "Assigned grades or classes (0-200 chars)." },
+        "phoneNumber": { "type": "string", "description": "Contact phone number (0-60 chars)." },
+        "email": { "type": "string", "description": "Contact email address (0-120 chars)." },
+        "bio": { "type": "string", "description": "Personal teaching philosophy and biography (0-1500 chars)." },
+        "responsibilities": { "type": "string", "description": "Key duties and committees (0-1000 chars)." },
+        "achievements": { "type": "string", "description": "Courses, awards, and certificates (0-1000 chars)." },
+        "goals": { "type": "string", "description": "Professional growth goals for Semester 2 (0-1000 chars)." },
+        "officeHours": { "type": "string", "description": "Official parent communication / office hours (0-200 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written once via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp updated via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "fullName",
+        "roleTitle",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -105,6 +135,10 @@
     "/users/{userId}/notes/{noteId}": {
       "schema": { "$ref": "#/entities/UserNote" },
       "description": "Per-user private study and meeting notes subcollection."
+    },
+    "/users/{userId}/staff_profiles/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffProfile" },
+      "description": "Per-user detailed editable profiles for Nami school staff members."
     }
   }
 }

@@ -97,7 +97,9 @@ fun HomeScreen(
     userDisplayName: String? = null,
     userEmail: String? = null,
     notesCount: Int = 0,
+    staffCompletedCount: Int = 0,
     onOpenNotes: () -> Unit = {},
+    onOpenStaff: () -> Unit = {},
     onSignOut: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -383,6 +385,44 @@ fun HomeScreen(
                             }
                         }
                     }
+                }
+            }
+        }
+
+        // School Staff card
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, NamiTealDeep.copy(alpha = 0.35f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenStaff)
+                    .testTag("home_staff_card")
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = NamiTealDeep,
+                        modifier = Modifier.size(42.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.Groups, contentDescription = null, tint = Color.White)
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("ستافی قوتابخانە", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            "٢٠ ئەندامی کارگێڕی و مامۆستا • $staffCompletedCount پرۆفایل پڕکراوەتەوە",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
                 }
             }
         }

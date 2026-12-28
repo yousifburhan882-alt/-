@@ -63,6 +63,27 @@ service cloud.firestore {
              data.updatedAt <= request.time;
     }
 
+    function isValidStaffProfile(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+             data.roleTitle is string && data.roleTitle.size() >= 1 && data.roleTitle.size() <= 160 &&
+             (!('department' in data) || (data.department is string && data.department.size() <= 120)) &&
+             (!('qualification' in data) || (data.qualification is string && data.qualification.size() <= 300)) &&
+             (!('experienceYears' in data) || (data.experienceYears is string && data.experienceYears.size() <= 80)) &&
+             (!('gradesTaught' in data) || (data.gradesTaught is string && data.gradesTaught.size() <= 200)) &&
+             (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() <= 60)) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 1500)) &&
+             (!('responsibilities' in data) || (data.responsibilities is string && data.responsibilities.size() <= 1000)) &&
+             (!('achievements' in data) || (data.achievements is string && data.achievements.size() <= 1000)) &&
+             (!('goals' in data) || (data.goals is string && data.goals.size() <= 1000)) &&
+             (!('officeHours' in data) || (data.officeHours is string && data.officeHours.size() <= 200)) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
       allow list: if false;
@@ -108,6 +129,41 @@ service cloud.firestore {
                          incoming().diff(existing()).affectedKeys().hasOnly(['topicId', 'title', 'body', 'updatedAt']);
 
         allow delete: if isValidId(userId) && isValidId(noteId) && isOwner(userId);
+      }
+
+      match /staff_profiles/{staffId} {
+        allow get: if isValidId(userId) && isValidId(staffId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(staffId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'fullName', 'roleTitle', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'fullName', 'roleTitle', 'department', 'qualification',
+                           'experienceYears', 'gradesTaught', 'phoneNumber', 'email', 'bio',
+                           'responsibilities', 'achievements', 'goals', 'officeHours',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt <= request.time &&
+                         isValidStaffProfile(incoming(), userId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(staffId) &&
+                         isOwner(userId) &&
+                         isValidStaffProfile(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'fullName', 'roleTitle', 'department', 'qualification',
+                           'experienceYears', 'gradesTaught', 'phoneNumber', 'email', 'bio',
+                           'responsibilities', 'achievements', 'goals', 'officeHours',
+                           'updatedAt'
+                         ]);
+
+        allow delete: if isValidId(userId) && isValidId(staffId) && isOwner(userId);
       }
     }
   }

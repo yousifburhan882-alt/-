@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.firebase.CloudSyncRepository
 import com.example.firebase.UserHandbookState
 import com.example.firebase.UserNote
+import com.example.firebase.UserStaffProfile
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,6 +64,23 @@ class CloudSyncViewModel(
             initialValue = CloudUiState.Loading
         )
 
+    val staffProfilesState: StateFlow<CloudUiState<Map<String, UserStaffProfile>>> = repository.observeStaffProfiles(currentUserId)
+        .map<Map<String, UserStaffProfile>, CloudUiState<Map<String, UserStaffProfile>>> { CloudUiState.Success(it) }
+        .catch { error ->
+            val firestoreError = generateSequence(error) { it.cause }
+                .filterIsInstance<FirebaseFirestoreException>()
+                .firstOrNull()
+            if (firestoreError == null && error is CancellationException) throw error
+            val rootError = firestoreError ?: error
+            Log.w(TAG, "Error observing staff profiles", rootError)
+            emit(CloudUiState.Error(rootError.message ?: "Failed to load staff profiles"))
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = CloudUiState.Loading
+        )
+
     private val _statusMessage = MutableStateFlow<String?>(null)
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
 
@@ -107,6 +125,13 @@ class CloudSyncViewModel(
         viewModelScope.launch {
             val result = repository.deleteNote(currentUserId, noteId)
             _statusMessage.value = if (result.isSuccess) "تێبینییەکە سڕایەوە" else "هەڵە لە سڕینەوەی تێبینی"
+        }
+    }
+
+    fun saveStaffProfile(staffId: String, profile: UserStaffProfile) {
+        viewModelScope.launch {
+            val result = repository.saveStaffProfile(currentUserId, staffId, profile)
+            _statusMessage.value = if (result.isSuccess) "پرۆفایلی مامۆستا پاشەکەوت کرا" else "هەڵە لە پاشەکەوتکردنی پرۆفایل"
         }
     }
 

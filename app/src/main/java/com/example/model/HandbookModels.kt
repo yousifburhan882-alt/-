@@ -201,3 +201,20 @@ enum class UserRole(
         shortDescKu = "هاوبەشی خێزان، ڕێبەری دایک و باوک و ئەرکی ماڵ"
     )
 }
+
+enum class StaffDepartment(val titleKu: String) {
+    MANAGEMENT("بەڕێوەبردن و سەرپەرشتی"),
+    COUNSELING("ڕێنماییکاری"),
+    LANGUAGES("زمانەکان"),
+    MATH_SCIENCE("بیرکاری و زانست"),
+    HUMANITIES_ARTS("ئایین، کۆمەڵایەتی، هونەر و وەرزش")
+}
+
+data class StaffMemberInfo(
+    val id: String,
+    val order: Int,
+    val fullName: String,
+    val roleTitle: String,
+    val department: StaffDepartment,
+    val subjectHint: String
+)
